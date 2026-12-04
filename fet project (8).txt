@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PriceDropper – Smart Discount Calculator</title>
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#1b2430;--mute:#6a7686;--line:#d9dfe7;--sale:#d62839;--save:#13824b;--tag:#ffd23f}
+:root[data-theme=dark]{--bg:#12171e;--card:#1b222c;--ink:#eef1f5;--mute:#9aa6b6;--line:#2c3644;--sale:#ff6b78;--save:#4cd18a;--tag:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS","Segoe UI",sans-serif;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+h1{margin:0;font-size:1.7rem;letter-spacing:-.5px}
+h1 span{background:var(--tag);color:#1b2430;padding:0 8px;border-radius:4px;transform:rotate(-2deg);display:inline-block}
+.sub{color:var(--mute);margin:2px 0 0;font-size:.9rem}
+button,input{font:inherit;color:inherit}
+.icon-btn{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+nav button{flex:1;white-space:nowrap;padding:10px 12px;border:1px solid var(--line);background:var(--card);border-radius:8px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--tag);outline-offset:1px}
+.err{color:var(--sale);font-size:.82rem;min-height:1.1em;margin:4px 0 0}
+.row{display:flex;gap:8px;align-items:end;margin-bottom:8px}
+.row>div{flex:1}
+.btn{background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.result{margin-top:16px;border:2px dashed var(--line);border-radius:12px;padding:16px;display:grid;gap:6px}
+.result .final{font-size:2.2rem;font-weight:700;color:var(--sale)}
+.result .save{color:var(--save);font-weight:700}
+.line{display:flex;justify-content:space-between;font-size:.92rem;color:var(--mute)}
+.pop{animation:pop .25s ease}
+@keyframes pop{from{transform:scale(.97);opacity:.6}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}}
+.panel[hidden]{display:none}
+.best{outline:3px solid var(--save)}
+.badge{background:var(--save);color:#fff;border-radius:99px;padding:2px 10px;font-size:.78rem}
+ul{list-style:none;padding:0;margin:0}
+li.h{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.empty{color:var(--mute)}
+h2{font-size:1.1rem;margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><span>PriceDropper</span></h1>
+      <p class="sub">Smart Discount Calculator</p>
+    </div>
+    <button class="icon-btn" id="theme" aria-label="Toggle dark mode">Dark mode</button>
+  </header>
+
+  <nav role="tablist" aria-label="Calculator modes">
+    <button role="tab" aria-selected="true" data-tab="calc">Discount</button>
+    <button role="tab" aria-selected="false" data-tab="rev">Find discount %</button>
+    <button role="tab" aria-selected="false" data-tab="cmp">Compare</button>
+    <button role="tab" aria-selected="false" data-tab="hist">History</button>
+  </nav>
+
+  <!-- DISCOUNT -->
+  <section class="card panel" id="calc">
+    <div class="grid">
+      <div><label for="price">Original price (₹)</label><input id="price" type="number" min="0" step="any" inputmode="decimal" placeholder="1000"></div>
+      <div><label for="gst">Tax / GST (%) – optional</label><input id="gst" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></div>
+    </div>
+    <p class="err" id="err-calc"></p>
+    <label>Discounts (applied one after another)</label>
+    <div id="discounts"></div>
+    <div class="row">
+      <button class="btn ghost" id="add-disc" type="button">+ Add another discount</button>
+    </div>
+    <div class="grid">
+      <div><label for="coupon">Flat coupon (₹) – optional</label><input id="coupon" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></div>
+    </div>
+    <div class="result" id="out-calc" aria-live="polite"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="copy" type="button">Copy result</button>
+      <button class="btn ghost" id="saveh" type="button">Save to history</button>
+    </div>
+  </section>
+
+  <!-- REVERSE -->
+  <section class="card panel" id="rev" hidden>
+    <div class="grid">
+      <div><label for="r-orig">Original price (₹)</label><input id="r-orig" type="number" min="0" step="any" inputmode="decimal" placeholder="500"></div>
+      <div><label for="r-final">Price you pay (₹)</label><input id="r-final" type="number" min="0" step="any" inputmode="decimal" placeholder="350"></div>
+    </div>
+    <p class="err" id="err-rev"></p>
+    <div class="result" id="out-rev" aria-live="polite"></div>
+  </section>
+
+  <!-- COMPARE -->
+  <section class="card panel" id="cmp" hidden>
+    <div class="grid">
+      <div id="offA">
+        <h2>Shop A</h2>
+        <label for="a-p">Price (₹)</label><input id="a-p" type="number" min="0" step="any" inputmode="decimal">
+        <label for="a-d" style="margin-top:8px">Discount (%)</label><input id="a-d" type="number" min="0" max="100" step="any" inputmode="decimal">
+        <label for="a-c" style="margin-top:8px">Flat coupon (₹)</label><input id="a-c" type="number" min="0" step="any" inputmode="decimal">
+        <div class="result" id="out-a"></div>
+      </div>
+      <div id="offB">
+        <h2>Shop B</h2>
+        <label for="b-p">Price (₹)</label><input id="b-p" type="number" min="0" step="any" inputmode="decimal">
+        <label for="b-d" style="margin-top:8px">Discount (%)</label><input id="b-d" type="number" min="0" max="100" step="any" inputmode="decimal">
+        <label for="b-c" style="margin-top:8px">Flat coupon (₹)</label><input id="b-c" type="number" min="0" step="any" inputmode="decimal">
+        <div class="result" id="out-b"></div>
+      </div>
+    </div>
+    <p class="err" id="err-cmp"></p>
+    <p id="verdict" aria-live="polite" style="font-weight:700"></p>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="card panel" id="hist" hidden>
+    <h2>Last 10 calculations</h2>
+    <ul id="hist-list"></ul>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" id="clear" type="button">Clear history</button></div>
+  </section>
+</div>
+
+<script>
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const fmt = n => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:2}).format(n);
+const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const num = v => (v === '' || v == null) ? NaN : Number(v);
+
+// ---------- core calculation functions ----------
+// Apply discounts one after another; returns final price and effective discount.
+function calculateStacked(price, discounts, coupon = 0, gst = 0) {
+  let current = price;
+  for (const d of discounts) current -= current * d / 100;
+  current = Math.max(0, current - coupon);
+  const afterDiscount = current;
+  const withTax = current * (1 + gst / 100);
+  return {
+    final: r2(withTax),
+    saved: r2(price - afterDiscount),
+    tax: r2(withTax - afterDiscount),
+    effective: price > 0 ? r2((price - afterDiscount) / price * 100) : 0
+  };
+}
+function calculateDiscount(price, pct) { return calculateStacked(price, [pct]); }
+function calculateReverse(orig, final) {
+  return { pct: r2((orig - final) / orig * 100), saved: r2(orig - final) };
+}
+
+// ---------- validation ----------
+function check(value, name, {max} = {}) {
+  if (Number.isNaN(value)) return `Enter ${name}.`;
+  if (value < 0) return `${name[0].toUpperCase() + name.slice(1)} can't be negative.`;
+  if (max !== undefined && value > max) return `${name[0].toUpperCase() + name.slice(1)} can't be more than ${max}.`;
+  return '';
+}
+
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== b.dataset.tab);
+  if (b.dataset.tab === 'hist') renderHistory();
+}));
+
+// ---------- discount tab ----------
+function addDiscountRow(value = '') {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<div><input type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Discount %" aria-label="Discount percent" value="${value}"></div>
+                   <button class="btn ghost" type="button" aria-label="Remove discount">Remove</button>`;
+  row.querySelector('input').addEventListener('input', updateCalc);
+  row.querySelector('button').addEventListener('click', () => {
+    if ($('discounts').children.length > 1) { row.remove(); updateCalc(); }
+  });
+  $('discounts').appendChild(row);
+}
+let lastCalc = null;
+function updateCalc() {
+  const out = $('out-calc'), err = $('err-calc');
+  const price = num($('price').value);
+  const gst = $('gst').value === '' ? 0 : num($('gst').value);
+  const coupon = $('coupon').value === '' ? 0 : num($('coupon').value);
+  const discs = [...$('discounts').querySelectorAll('input')].map(i => i.value === '' ? 0 : num(i.value));
+  lastCalc = null;
+
+  if ($('price').value === '') { err.textContent = ''; out.innerHTML = '<span class="empty">Enter a price to see your final amount.</span>'; return; }
+  let msg = check(price, 'a price') || check(gst, 'tax %') || check(coupon, 'the coupon');
+  for (const d of discs) msg = msg || check(d, 'the discount', {max: 100});
+  err.textContent = msg;
+  if (msg) { out.innerHTML = ''; return; }
+
+  const r = calculateStacked(price, discs, coupon, gst);
+  lastCalc = {price, discs, coupon, gst, ...r};
+  out.classList.remove('pop'); void out.offsetWidth; out.classList.add('pop');
+  out.innerHTML = `
+    <div class="line"><span>Final price</span></div>
+    <div class="final">${fmt(r.final)}</div>
+    <div class="save">You save ${fmt(r.saved)} (${r.effective}% off)</div>
+    <div class="line"><span>Original</span><span>${fmt(price)}</span></div>
+    ${gst ? `<div class="line"><span>Tax (${gst}%)</span><span>+ ${fmt(r.tax)}</span></div>` : ''}
+    ${discs.length > 1 ? `<div class="line"><span>Stacked discounts</span><span>${discs.filter(Boolean).join('% + ')}%</span></div>` : ''}`;
+}
+$('add-disc').addEventListener('click', () => { addDiscountRow(); });
+['price', 'gst', 'coupon'].forEach(id => $(id).addEventListener('input', updateCalc));
+
+$('copy').addEventListener('click', async () => {
+  if (!lastCalc) return;
+  const t = `PriceDropper: ${fmt(lastCalc.price)} → ${fmt(lastCalc.final)} (you save ${fmt(lastCalc.saved)}, ${lastCalc.effective}% off)`;
+  try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; }
+  catch { $('copy').textContent = 'Copy failed'; }
+  setTimeout(() => $('copy').textContent = 'Copy result', 1500);
+});
+
+// ---------- reverse tab ----------
+function updateRev() {
+  const o = num($('r-orig').value), f = num($('r-final').value), out = $('out-rev'), err = $('err-rev');
+  if ($('r-orig').value === '' || $('r-final').value === '') { err.textContent = ''; out.innerHTML = '<span class="empty">Enter both prices.</span>'; return; }
+  let msg = check(o, 'the original price') || check(f, 'the final price');
+  if (!msg && o === 0) msg = 'Original price must be more than 0.';
+  if (!msg && f > o) msg = 'Final price is higher than the original, so there is no discount.';
+  err.textContent = msg;
+  if (msg) { out.innerHTML = ''; return; }
+  const r = calculateReverse(o, f);
+  out.classList.remove('pop'); void out.offsetWidth; out.classList.add('pop');
+  out.innerHTML = `<div class="final">${r.pct}% off</div><div class="save">You save ${fmt(r.saved)}</div>`;
+}
+['r-orig', 'r-final'].forEach(id => $(id).addEventListener('input', updateRev));
+
+// ---------- compare tab ----------
+function offer(p) {
+  const price = num($(p + '-p').value);
+  const d = $(p + '-d').value === '' ? 0 : num($(p + '-d').value);
+  const c = $(p + '-c').value === '' ? 0 : num($(p + '-c').value);
+  if ($(p + '-p').value === '') return null;
+  const msg = check(price, 'a price') || check(d, 'the discount', {max: 100}) || check(c, 'the coupon');
+  if (msg) return {msg};
+  return calculateStacked(price, [d], c);
+}
+function updateCmp() {
+  const a = offer('a'), b = offer('b'), v = $('verdict');
+  ['a', 'b'].forEach(p => $('off' + p.toUpperCase()).classList.remove('best'));
+  $('err-cmp').textContent = (a && a.msg) || (b && b.msg) || '';
+  $('out-a').innerHTML = a && !a.msg ? `<div class="final">${fmt(a.final)}</div><div class="save">Save ${fmt(a.saved)}</div>` : '';
+  $('out-b').innerHTML = b && !b.msg ? `<div class="final">${fmt(b.final)}</div><div class="save">Save ${fmt(b.saved)}</div>` : '';
+  if (!a || !b || a.msg || b.msg) { v.textContent = ''; return; }
+  if (a.final === b.final) { v.textContent = 'Both shops cost the same.'; return; }
+  const win = a.final < b.final ? 'a' : 'b';
+  $('off' + win.toUpperCase()).classList.add('best');
+  v.textContent = `Shop ${win.toUpperCase()} is cheaper by ${fmt(Math.abs(a.final - b.final))}.`;
+}
+['a', 'b'].forEach(p => ['p', 'd', 'c'].forEach(k => $(`${p}-${k}`).addEventListener('input', updateCmp)));
+
+// ---------- history (localStorage, last 10) ----------
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('pricedropper-history')) || []; } catch { return []; }
+}
+function saveHistory(list) {
+  try { localStorage.setItem('pricedropper-history', JSON.stringify(list)); } catch {}
+}
+function renderHistory() {
+  const list = loadHistory(), ul = $('hist-list');
+  ul.innerHTML = list.length ? '' : '<li class="empty">No saved calculations yet. Use "Save to history" on the Discount tab.</li>';
+  list.forEach(h => {
+    const li = document.createElement('li');
+    li.className = 'h';
+    li.innerHTML = `<span>${fmt(h.price)} → <strong>${fmt(h.final)}</strong></span><span class="badge">${h.effective}% off</span>`;
+    ul.appendChild(li);
+  });
+}
+$('saveh').addEventListener('click', () => {
+  if (!lastCalc) return;
+  const list = loadHistory();
+  list.unshift({price: lastCalc.price, final: lastCalc.final, effective: lastCalc.effective});
+  saveHistory(list.slice(0, 10));
+  $('saveh').textContent = 'Saved';
+  setTimeout(() => $('saveh').textContent = 'Save to history', 1500);
+});
+$('clear').addEventListener('click', () => { saveHistory([]); renderHistory(); });
+
+// ---------- theme ----------
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $('theme').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+}
+setTheme(window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+$('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+// ---------- init ----------
+addDiscountRow();
+updateCalc(); updateRev();
+</script>
+</body>
+</html>
